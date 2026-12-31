@@ -1124,6 +1124,20 @@ static DECLCALLBACK(void) tmR3AutoPowerOffTimer(PVM pVM, TMTIMERHANDLE hTimer, v
 
 
 /**
+ * Whether the guest TSC rate matches the scaled host TSC rate.
+ *
+ * Offset-only TSC virtualization cannot compensate for a rate difference.
+ *
+ * @returns true if the guest can use the scaled host TSC without a rate change.
+ * @param   pVM     The cross context VM structure.
+ */
+static bool tmR3TscRateMatchesHost(PVM pVM)
+{
+    return pVM->tm.s.cTSCTicksPerSecond == pVM->tm.s.cTSCTicksPerSecondHost * pVM->tm.s.u8TSCMultiplier;
+}
+
+
+/**
  * Finalizes the TM initialization.
  *
  * @returns VBox status code.
@@ -1146,7 +1160,7 @@ VMM_INT_DECL(int) TMR3InitFinalize(PVM pVM)
     /*
      * GIM is now initialized. Determine if TSC mode switching is allowed (respecting CFGM override).
      */
-    pVM->tm.s.fTSCModeSwitchAllowed &= tmR3HasFixedTSC(pVM) && GIMIsEnabled(pVM);
+    pVM->tm.s.fTSCModeSwitchAllowed &= tmR3HasFixedTSC(pVM) && GIMIsEnabled(pVM) && tmR3TscRateMatchesHost(pVM);
     LogRel(("TM: TMR3InitFinalize: fTSCModeSwitchAllowed=%RTbool\n", pVM->tm.s.fTSCModeSwitchAllowed));
 
     /*
@@ -3848,6 +3862,14 @@ static DECLCALLBACK(VBOXSTRICTRC) tmR3CpuTickParavirtEnable(PVM pVM, PVMCPU pVCp
 
     if (pVM->tm.s.enmTSCMode != TMTSCMODE_REAL_TSC_OFFSET)
     {
+        /* The guest TSC frequency may have changed since initialization (saved state load).
+           Do not switch to a clock source that runs at a different rate. */
+        if (!tmR3TscRateMatchesHost(pVM))
+        {
+            LogRel(("TM: Guest TSC frequency differs from the scaled host TSC frequency, ignoring TSC mode switch\n"));
+            return VINF_SUCCESS;
+        }
+
         /*
          * The return value of TMCpuTickGet() and the guest's TSC value for each
          * CPU must remain constant across the TM TSC mode-switch.  Thus we have

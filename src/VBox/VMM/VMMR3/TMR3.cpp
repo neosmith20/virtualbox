@@ -2371,6 +2371,17 @@ static DECLCALLBACK(void) tmR3TimerCallback(PRTTIMER pTimer, void *pvUser, uint6
         VMR3NotifyCpuFFU(pVCpuDst->pUVCpu, VMNOTIFYFF_FLAGS_DONE_REM | VMNOTIFYFF_FLAGS_POKE);
         STAM_COUNTER_INC(&pVM->tm.s.StatTimerCallbackSetFF);
     }
+#if defined(RT_OS_WINDOWS) && defined(VBOX_VMM_TARGET_X86)
+    /*
+     * A timer force flag raised by another EMT can be pending without
+     * a corresponding WHP cancel.  If the timer EMT is still in the native
+     * run, retry the notification rather than waiting for a guest exit.
+     */
+    else if (   VM_IS_NEM_ENABLED(pVM)
+             && VMCPU_FF_IS_SET(pVCpuDst, VMCPU_FF_TIMER)
+             && VMCPU_GET_STATE(pVCpuDst) == VMCPUSTATE_STARTED_EXEC_NEM_WAIT)
+        VMR3NotifyCpuFFU(pVCpuDst->pUVCpu, VMNOTIFYFF_FLAGS_DONE_REM | VMNOTIFYFF_FLAGS_POKE);
+#endif
 }
 
 

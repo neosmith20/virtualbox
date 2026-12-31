@@ -486,7 +486,8 @@ static DECLCALLBACK(void) trpmR3InfoEvent(PVM pVM, PCDBGFINFOHLP pHlp, const cha
         {
             "Trap",
             "Hardware Int",
-            "Software Int"
+            "Software Int",
+            "NMI"
         };
         if (RT_LIKELY((size_t)enmTrapEvent < RT_ELEMENTS(s_apszTrpmEventType)))
         {

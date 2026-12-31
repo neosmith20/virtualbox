@@ -94,6 +94,13 @@ Rules for adding a changelog entry to make them look more uniform:
     <itemizedlist>
 
       <listitem>
+        <para>VMM: Fixed excessive guest clock rates when the guest TSC
+          frequency differs from the scaled host TSC frequency and
+          paravirtualization requests offset-based TSC virtualization
+          (GitHub issue 1074)</para>
+      </listitem>
+
+      <listitem>
         <para>NAT: Fixed ICMP traceroute missing intermediate hops when using
           NAT networking</para>
       </listitem>
